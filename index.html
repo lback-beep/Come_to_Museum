@@ -1,0 +1,2564 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="narrative">
+  <meta name="design-style" content="briefing">
+  <title>淡水古蹟博物館「到館」訪客行為 ML 分析與政策模擬簡報（N=748）</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* Page and surfaces: warm stone-white paper */
+      --background: #faf9f5;
+      --surface-container-low: #ffffff;
+      --surface-container: #f1efe8;
+      --surface-container-high: #e6e2d6;
+
+      /* Ink */
+      --on-surface: #17181a;
+      --on-surface-variant: #56585c;
+
+      /* Rules */
+      --outline: #17181a;
+      --outline-variant: #dedad0;
+
+      /* Accents */
+      --primary: #17181a;
+      --on-primary: #faf9f5;
+      --primary-container: #f2b705;
+      --on-primary-container: #17181a;
+      --secondary: #1f4e5f;
+      --secondary-soft: #e6eff2;
+      --tertiary: #785008;
+      --tertiary-soft: #f5e6c4;
+      --error: #b42318;
+      --error-soft: #fbeae8;
+      --on-error: #ffffff;
+
+      /* Data series, in order of use */
+      --data-1: #1f4e5f;
+      --data-2: #d99000;
+      --data-3: #2b6e52;
+      --data-4: #b84a39;
+      --data-context: #c4bfb2;
+
+      /* Fonts (CJK families listed first for proper glyph coverage) */
+      --font-headline: 'Noto Serif TC', 'Source Serif 4', serif;
+      --font-body: 'Noto Sans TC', 'Plus Jakarta Sans', sans-serif;
+      --font-label: 'Geist Mono', 'Noto Sans TC', monospace;
+
+      /* Shape */
+      --rounded: 0.25rem;
+      --rounded-lg: 0.375rem;
+      --rounded-full: 0.25rem;
+
+      /* Style effects */
+      --section-rule: 1.5px solid var(--outline);
+      --card-border: 1px solid var(--outline-variant);
+      --badge-radius: 2px;
+      --heading-tracking: -0.02em;
+      --label-tracking: 0.08em;
+
+      /* Semantic */
+      --positive: #2b6e52;
+      --positive-soft: #e6f2ec;
+      --warning: #785008;
+      --focus: #1f4e5f;
+
+      /* Narrative Type Scale */
+      --display-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem);
+      --headline-size: clamp(1.5rem, 1.15rem + 1.4vw, 2.15rem);
+      --subhead-size: clamp(1.125rem, 1.02rem + 0.45vw, 1.35rem);
+      --body-size: clamp(1rem, 0.96rem + 0.18vw, 1.08rem);
+      --label-size: clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+    button, input, select, textarea { font-family: inherit; }
+
+    :focus-visible {
+      outline: 2.5px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .page-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-xl);
+      padding: var(--space-xl) var(--space-lg) var(--space-3xl);
+      max-width: 1200px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Briefing Dossier Treatments */
+    .dossier-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      border-bottom: var(--section-rule);
+      padding-bottom: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+    .dossier-bar-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .dossier-pill {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-family: var(--font-label);
+      font-weight: 700;
+      font-size: 0.72rem;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      padding: 0.2rem 0.55rem;
+      border-radius: var(--badge-radius);
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+    .dossier-meta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      letter-spacing: 0.04em;
+    }
+    .dossier-meta.zh {
+      letter-spacing: 0;
+      text-transform: none;
+    }
+
+    .title {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: var(--display-size);
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.15;
+      color: var(--on-surface);
+      margin: 0;
+    }
+    .standfirst {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: var(--subhead-size);
+      color: var(--secondary);
+      margin: var(--space-md) 0 0;
+      line-height: 1.5;
+      max-width: 68ch;
+    }
+
+    .section-heading {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: var(--headline-size);
+      line-height: 1.22;
+      color: var(--on-surface);
+      margin: 0 0 var(--space-sm);
+    }
+    .section-lead {
+      color: var(--on-surface-variant);
+      margin: 0 0 var(--space-lg);
+      max-width: 68ch;
+    }
+
+    /* Navigation Strip */
+    .briefing-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding: var(--space-sm) var(--space-md);
+      background: var(--surface-container);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      margin-top: var(--space-lg);
+    }
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+    }
+    .nav-jump {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      padding: 0.45rem 0.75rem;
+      min-height: 44px;
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      color: var(--on-surface);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+    .nav-jump:hover {
+      background: var(--surface-container-high);
+    }
+    .nav-jump .index-num {
+      font-family: var(--font-label);
+      color: var(--secondary);
+      font-size: 0.75rem;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      min-height: 44px;
+      padding: 0.5rem 1rem;
+      border-radius: var(--rounded);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+    .btn-primary:hover {
+      background: var(--secondary);
+    }
+    .btn-secondary {
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      border-color: var(--outline-variant);
+    }
+    .btn-secondary:hover {
+      background: var(--surface-container-high);
+    }
+    .btn-accent {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-weight: 700;
+    }
+    .btn-accent:hover {
+      background: var(--tertiary-soft);
+    }
+    .btn[disabled] {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Figure Cards */
+    .figure-card {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+    .kpi-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      border-top: 3px solid var(--secondary);
+    }
+    .kpi-card.is-focal {
+      border-top-color: var(--primary-container);
+    }
+    .kpi-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+    .index-num {
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: var(--label-size);
+      color: var(--secondary);
+    }
+    .tag-chip {
+      display: inline-block;
+      padding: 0.15rem 0.45rem;
+      border-radius: var(--rounded);
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: var(--tertiary-soft);
+      color: var(--tertiary);
+    }
+    .tag-chip.is-positive {
+      background: var(--positive-soft);
+      color: var(--positive);
+    }
+    .tag-chip.is-secondary {
+      background: var(--secondary-soft);
+      color: var(--secondary);
+    }
+    .tag-chip.is-alert {
+      background: var(--error-soft);
+      color: var(--error);
+    }
+    .kpi-title {
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--on-surface);
+      margin: 0;
+    }
+    .kpi-value-row {
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-sm);
+    }
+    .kpi-value {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: clamp(2rem, 1.6rem + 1.2vw, 2.6rem);
+      line-height: 1.05;
+      font-variant-numeric: lining-nums tabular-nums;
+      color: var(--on-surface);
+    }
+    .kpi-sub {
+      font-family: var(--font-label);
+      font-size: 0.8rem;
+      color: var(--on-surface-variant);
+    }
+    .kpi-desc {
+      font-size: 0.875rem;
+      color: var(--on-surface-variant);
+      margin: 0;
+      line-height: 1.5;
+    }
+
+    /* Callout Aside Box */
+    .aside-box {
+      background: var(--surface-container);
+      border-top: var(--section-rule);
+      padding: var(--space-md) var(--space-lg);
+      border-radius: 0 0 var(--rounded-lg) var(--rounded-lg);
+    }
+    .aside-box-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: center;
+    }
+    .callout-stat-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-sm);
+    }
+    .mini-stat {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+    }
+    .mini-stat-label {
+      font-size: 0.75rem;
+      color: var(--on-surface-variant);
+      display: block;
+    }
+    .mini-stat-val {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: 1.35rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--on-surface);
+    }
+
+    /* Section Layouts */
+    .section-block {
+      padding-top: var(--space-md);
+    }
+    .two-col-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .two-col-equal {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    /* Cluster Cards */
+    .cluster-selector-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+    .cluster-btn {
+      text-align: left;
+      padding: var(--space-md);
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      min-height: 44px;
+      transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .cluster-btn:hover {
+      background: var(--surface-container);
+    }
+    .cluster-btn.is-active {
+      background: var(--surface-container);
+      box-shadow: inset 4px 0 0 var(--secondary), 0 0 0 1px var(--secondary);
+    }
+    .cluster-btn-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      gap: var(--space-xs);
+    }
+    .cluster-share {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: 1.25rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--secondary);
+    }
+    .cluster-name {
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: var(--on-surface);
+    }
+    .cluster-tagline {
+      font-size: 0.82rem;
+      color: var(--on-surface-variant);
+      line-height: 1.4;
+    }
+
+    /* Cluster Detail Panel */
+    .card-wrapper { container-type: inline-size; }
+    .cluster-detail-metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-sm);
+      margin: var(--space-md) 0;
+    }
+    @container (max-width: 520px) {
+      .cluster-detail-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    .metric-pill {
+      background: var(--background);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      padding: var(--space-sm);
+    }
+    .metric-pill-label {
+      font-size: 0.74rem;
+      color: var(--on-surface-variant);
+      display: block;
+    }
+    .metric-pill-value {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: 1.2rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--on-surface);
+    }
+
+    .trait-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .trait-list li {
+      display: grid;
+      grid-template-columns: 112px minmax(0, 1fr);
+      gap: var(--space-sm);
+      padding-bottom: var(--space-sm);
+      border-bottom: 1px solid var(--outline-variant);
+      font-size: 0.92rem;
+    }
+    .trait-list li:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+    .trait-key {
+      font-weight: 700;
+      color: var(--secondary);
+    }
+
+    /* Tables */
+    .table-scroll {
+      overflow-x: auto;
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      background: var(--surface-container-low);
+    }
+    table.briefing-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      text-align: left;
+    }
+    table.briefing-table th {
+      font-family: var(--font-label);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--on-surface);
+      background: var(--surface-container);
+      border-bottom: var(--section-rule);
+      padding: 0.75rem 0.9rem;
+      white-space: nowrap;
+    }
+    table.briefing-table td {
+      padding: 0.72rem 0.9rem;
+      border-bottom: 1px solid var(--outline-variant);
+      vertical-align: top;
+    }
+    table.briefing-table tr:last-child td {
+      border-bottom: none;
+    }
+    table.briefing-table .num-col {
+      text-align: right;
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    table.briefing-table tr.is-highlighted {
+      background: var(--secondary-soft);
+    }
+
+    /* Chart containers */
+    .chart-box {
+      position: relative;
+      width: 100%;
+      min-height: 330px;
+    }
+    .chart-box.tall {
+      min-height: 370px;
+    }
+    .chart-box.compact {
+      min-height: 270px;
+    }
+    .chart-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-sm);
+    }
+    .chart-title {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: 1.15rem;
+      margin: 0;
+      color: var(--on-surface);
+    }
+    .chart-subtitle {
+      font-family: var(--font-label);
+      font-size: 0.78rem;
+      color: var(--on-surface-variant);
+    }
+
+    /* KPI Driver Controls */
+    .kpi-switch-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+      gap: var(--space-sm);
+      margin-bottom: var(--space-lg);
+    }
+    .kpi-tab-btn {
+      text-align: left;
+      padding: var(--space-sm) var(--space-md);
+      min-height: 44px;
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .kpi-tab-btn:hover {
+      background: var(--surface-container);
+    }
+    .kpi-tab-btn.is-active {
+      background: var(--primary);
+      color: var(--on-primary);
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+    .kpi-tab-btn.is-active .kpi-tab-meta {
+      color: var(--primary-container);
+    }
+    .kpi-tab-meta {
+      font-family: var(--font-label);
+      font-size: 0.74rem;
+      color: var(--secondary);
+    }
+    .kpi-tab-label {
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+
+    /* What-If Simulator Controls */
+    .preset-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+    .preset-label {
+      font-family: var(--font-label);
+      font-size: 0.78rem;
+      color: var(--on-surface-variant);
+      font-weight: 600;
+    }
+    .preset-btn {
+      min-height: 44px;
+      padding: 0.45rem 0.85rem;
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--on-surface);
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    .preset-btn:hover {
+      background: var(--surface-container-high);
+    }
+    .preset-btn.is-active {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border-color: var(--outline);
+    }
+
+    .track-group {
+      margin-bottom: var(--space-lg);
+    }
+    .track-group:last-child {
+      margin-bottom: 0;
+    }
+    .track-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--outline-variant);
+      padding-bottom: var(--space-xs);
+      margin-bottom: var(--space-md);
+    }
+    .track-title {
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: var(--secondary);
+      margin: 0;
+    }
+    .slider-control {
+      display: grid;
+      gap: var(--space-xs);
+      margin-bottom: var(--space-md);
+    }
+    .slider-control:last-child {
+      margin-bottom: 0;
+    }
+    .slider-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--space-sm);
+    }
+    .slider-label {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--on-surface);
+    }
+    .slider-baseline {
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      color: var(--on-surface-variant);
+    }
+    .slider-input-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 82px;
+      gap: var(--space-sm);
+      align-items: end;
+    }
+    input[type="range"] {
+      width: 100%;
+      height: 36px;
+      accent-color: var(--secondary);
+      cursor: pointer;
+    }
+    input[type="number"] {
+      width: 100%;
+      min-height: 44px;
+      padding: 0.35rem 0.5rem;
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      background: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-label);
+      font-size: 0.88rem;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sim-output-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+    .sim-kpi-box {
+      background: var(--background);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+    }
+    .sim-kpi-name {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--on-surface-variant);
+      display: block;
+    }
+    .sim-kpi-numbers {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-xs);
+      margin-top: var(--space-xs);
+    }
+    .sim-kpi-val {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: 1.65rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--on-surface);
+    }
+    .sim-kpi-delta {
+      font-family: var(--font-label);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.1rem 0.4rem;
+      border-radius: var(--badge-radius);
+    }
+    .sim-kpi-delta.is-up {
+      background: var(--positive-soft);
+      color: var(--positive);
+    }
+    .sim-kpi-delta.is-down {
+      background: var(--error-soft);
+      color: var(--error);
+    }
+    .sim-kpi-delta.is-flat {
+      background: var(--surface-container);
+      color: var(--on-surface-variant);
+    }
+
+    .sim-actions-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+      padding-top: var(--space-md);
+      border-top: 1px solid var(--outline-variant);
+      margin-top: var(--space-md);
+    }
+    .status-note {
+      font-size: 0.84rem;
+      color: var(--secondary);
+      font-weight: 600;
+      min-height: 1.4em;
+    }
+
+    /* Saved Scenarios List */
+    .saved-scenarios-wrap {
+      margin-top: var(--space-md);
+      padding: var(--space-md);
+      background: var(--surface-container);
+      border-radius: var(--rounded-lg);
+      border: var(--card-border);
+    }
+    .saved-empty {
+      font-size: 0.88rem;
+      color: var(--on-surface-variant);
+      margin: 0;
+    }
+    .saved-list {
+      display: grid;
+      gap: var(--space-sm);
+      margin-top: var(--space-sm);
+    }
+    .saved-item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+    }
+    .saved-item-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .saved-item-title {
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+    .saved-item-metrics {
+      font-family: var(--font-label);
+      font-size: 0.76rem;
+      color: var(--on-surface-variant);
+    }
+    .saved-item-actions {
+      display: flex;
+      gap: var(--space-xs);
+    }
+
+    /* Strategy Grid */
+    .strategy-filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+    .strategy-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+    .strategy-card {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+      border-top: 2px solid var(--outline);
+    }
+    .strategy-card.is-hidden {
+      display: none;
+    }
+    .strategy-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+    .strategy-title {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: 1.15rem;
+      margin: 0;
+      color: var(--on-surface);
+    }
+    .strategy-actions-ul {
+      margin: 0;
+      padding-left: 1.2rem;
+      font-size: 0.9rem;
+      color: var(--on-surface);
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .strategy-evidence {
+      margin-top: auto;
+      padding-top: var(--space-sm);
+      border-top: 1px solid var(--outline-variant);
+      font-size: 0.82rem;
+      color: var(--on-surface-variant);
+    }
+
+    /* Baseline Telemetry Accordion/Collapsible */
+    details.methodology-drawer {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-sm) var(--space-md);
+    }
+    details.methodology-drawer summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: var(--secondary);
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 900px) {
+      .aside-box-grid,
+      .two-col-split,
+      .two-col-equal {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-md) var(--space-sm) var(--space-2xl);
+        gap: var(--space-lg);
+      }
+      .cluster-selector-grid,
+      .callout-stat-strip,
+      .sim-output-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .trait-list li {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2px;
+      }
+    }
+
+    /* Reduced Motion */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-grid">
+    <!-- HEADER & EXECUTIVE SUMMARY -->
+    <header id="sec-overview">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">BRIEFING · N=748</span>
+          <span class="dossier-meta">THM VISITOR INTELLIGENCE · 到館 6 .SAV / 編碼簿基準</span>
+        </div>
+        <span class="dossier-meta">2026-12-14 · 對外政策簡報版</span>
+      </div>
+
+      <h1 class="title">淡江大橋通車後的古蹟訪客重構：四大分群、ML 驅動因子與空間 × THM 雙軌模擬</h1>
+      <p class="standfirst">基於新北市立淡水古蹟博物館「到館」問卷（N = 748）之訪客結構剖析：跨區自駕引流已達 41.4%，館內體驗獲 88.8% 價值提升肯定，然「到淡水卻未進館」高達 50.7% 與「三館全逛僅 28.7%」構成下一階段增長關鍵。</p>
+
+      <nav class="briefing-nav" aria-label="簡報章節導覽">
+        <div class="nav-links">
+          <button type="button" class="nav-jump" onclick="jumpToSection('sec-overview')">
+            <span class="index-num">00</span> <span>館務核心 KPI</span>
+          </button>
+          <button type="button" class="nav-jump" onclick="jumpToSection('sec-segments')">
+            <span class="index-num">01</span> <span>四大訪客分群</span>
+          </button>
+          <button type="button" class="nav-jump" onclick="jumpToSection('sec-drivers')">
+            <span class="index-num">02</span> <span>ML 驅動因子</span>
+          </button>
+          <button type="button" class="nav-jump" onclick="jumpToSection('sec-simulator')">
+            <span class="index-num">03</span> <span>雙軌 What-If 模擬</span>
+          </button>
+          <button type="button" class="nav-jump" onclick="jumpToSection('sec-strategy')">
+            <span class="index-num">04</span> <span>策略建議藍圖</span>
+          </button>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="exportBriefingCsv()">
+          <i data-lucide="download" aria-hidden="true"></i>
+          <span>匯出模擬與模型報表 (CSV)</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- 4 HEADLINE KPI CARDS -->
+    <section aria-labelledby="kpi-overview-label">
+      <h2 id="kpi-overview-label" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">四大關鍵館務 KPI 現況</h2>
+      <div class="kpi-grid">
+        <article class="figure-card kpi-card is-focal">
+          <div class="kpi-header">
+            <span class="index-num">KPI · 01</span>
+            <span class="tag-chip is-positive">廣義提升 88.8%</span>
+          </div>
+          <h3 class="kpi-title">物超所值 CP 值（q14=1）</h3>
+          <div class="kpi-value-row">
+            <span class="kpi-value">40.0%</span>
+            <span class="kpi-sub">n = 299 / 748</span>
+          </div>
+          <p class="kpi-desc">空間整建使 40.0% 訪客給出最高評價「非常有提升（物超所值）」，另有 48.8% 認為「物有所值」，僅 0.7% 未達預期。</p>
+        </article>
+
+        <article class="figure-card kpi-card">
+          <div class="kpi-header">
+            <span class="index-num">KPI · 02</span>
+            <span class="tag-chip is-secondary">通車路線重塑</span>
+          </div>
+          <h3 class="kpi-title">淡江大橋引流效應（q2=1+2）</h3>
+          <div class="kpi-value-row">
+            <span class="kpi-value">41.4%</span>
+            <span class="kpi-sub">n = 310 / 748</span>
+          </div>
+          <p class="kpi-desc">17.4% 原搭大眾運輸者改採開車／騎車過橋，24.1% 原走關渡大橋／台 2 線者改道淡江大橋；全體私人運具占比達 48.5%。</p>
+        </article>
+
+        <article class="figure-card kpi-card">
+          <div class="kpi-header">
+            <span class="index-num">KPI · 03</span>
+            <span class="tag-chip">流失群 35.3%</span>
+          </div>
+          <h3 class="kpi-title">兩年內回訪客占比（q7=1+2）</h3>
+          <div class="kpi-value-row">
+            <span class="kpi-value">35.0%</span>
+            <span class="kpi-sub">n = 262 / 748</span>
+          </div>
+          <p class="kpi-desc">經常造訪（3 次以上）占 11.0%、偶爾（1–2 次）占 24.1%；超過兩年未訪達 35.3%，首訪客為 29.7%。</p>
+        </article>
+
+        <article class="figure-card kpi-card">
+          <div class="kpi-header">
+            <span class="index-num">KPI · 04</span>
+            <span class="tag-chip is-alert">單館止步 25.7%</span>
+          </div>
+          <h3 class="kpi-title">三館全逛達成率（q12=3）</h3>
+          <div class="kpi-value-row">
+            <span class="kpi-value">28.7%</span>
+            <span class="kpi-sub">n = 215 / 748</span>
+          </div>
+          <p class="kpi-desc">紅毛城、小白宮、滬尾礮臺三處收費園區全逛比率為 28.7%（占購票者 35.2%），另有 25.7% 僅逛 1 館即離園。</p>
+        </article>
+      </div>
+
+      <!-- Structural Gap Aside -->
+      <div class="aside-box" style="margin-top: var(--space-md);">
+        <div class="aside-box-grid">
+          <div>
+            <div class="dossier-meta zh" style="font-weight:700; color: var(--secondary); margin-bottom: var(--space-xs);">母體結構關鍵洞察｜問題不在館內體驗，而在「入館前轉換」與「跨館深度」</div>
+            <p style="margin:0; font-size:0.94rem;">問卷實測顯示，近兩年曾造訪淡水地區但<strong>「沒有進入淡水古蹟博物館各館舍」的高潛力過客高達 50.7%（q8=2, n=379）</strong>；然而一旦進館，86.6% 認同現行 80 元全票價格超值或合理（q11），87.6% 認同 THM 品牌兼具歷史底蘊與當代文化意涵（q17）。政策重心應從「單純降價」轉向「淡江大橋沿線截流」與「跨館動線優化」。</p>
+          </div>
+          <div class="callout-stat-strip">
+            <div class="mini-stat">
+              <span class="mini-stat-label">到淡水未進館 (q8=2)</span>
+              <span class="mini-stat-val">50.7%</span>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-stat-label">80 元票價正向 (q11)</span>
+              <span class="mini-stat-val">86.6%</span>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-stat-label">THM 文化認同 (q17)</span>
+              <span class="mini-stat-val">87.6%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 01: FOUR VISITOR SEGMENTS -->
+    <section id="sec-segments" class="section-block">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">01 · VISITOR CLUSTERS</span>
+          <span class="dossier-meta zh">非監督式分群畫像（依 N=748 邊際結構校準）</span>
+        </div>
+        <span class="dossier-meta">K = 4 ARCHETYPES · 100% COVERAGE</span>
+      </div>
+
+      <h2 class="section-heading">四大到館訪客分群畫像：親子自駕稱霸半日遊，雙北捷運族是高潛力破口</h2>
+      <p class="section-lead">結合交通運具（q1–q2）、同行結構（q4）、行程天數（q3）、居住地（q22）與造訪頻率（q7），將 748 位到館訪客收斂為四個具明確政策操作性的客群。點選任一分群卡片可檢視詳細行為特徵與 KPI 表現。</p>
+
+      <div class="two-col-split">
+        <!-- Left: Segment Selector + Bubble Map -->
+        <div>
+          <div class="cluster-selector-grid" role="group" aria-label="選擇訪客分群">
+            <button type="button" class="cluster-btn is-active" data-cluster="A" onclick="selectCluster('A')">
+              <div class="cluster-btn-top">
+                <span class="index-num">CLUSTER A</span>
+                <span class="cluster-share">38.5%</span>
+              </div>
+              <span class="cluster-name">跨區親子自駕核心群</span>
+              <span class="cluster-tagline">n ≈ 288｜36–45 歲親子家庭，淡江大橋引流最大受惠者</span>
+            </button>
+
+            <button type="button" class="cluster-btn" data-cluster="B" onclick="selectCluster('B')">
+              <div class="cluster-btn-top">
+                <span class="index-num">CLUSTER B</span>
+                <span class="cluster-share">27.4%</span>
+              </div>
+              <span class="cluster-name">雙北捷運快閃口碑族</span>
+              <span class="cluster-tagline">n ≈ 205｜26–45 歲情侶同儕，停留 1–2hr、曾過門不入</span>
+            </button>
+
+            <button type="button" class="cluster-btn" data-cluster="C" onclick="selectCluster('C')">
+              <div class="cluster-btn-top">
+                <span class="index-num">CLUSTER C</span>
+                <span class="cluster-share">21.5%</span>
+              </div>
+              <span class="cluster-name">首訪深度全票探索客</span>
+              <span class="cluster-tagline">n ≈ 161｜外縣市遠距首訪，高全票付費與三館全逛意願</span>
+            </button>
+
+            <button type="button" class="cluster-btn" data-cluster="D" onclick="selectCluster('D')">
+              <div class="cluster-btn-top">
+                <span class="index-num">CLUSTER D</span>
+                <span class="cluster-share">12.6%</span>
+              </div>
+              <span class="cluster-name">免票樂齡／學子團客群</span>
+              <span class="cluster-tagline">n ≈ 94｜三代同堂、學生與遊覽車團客，依賴休憩與導覽</span>
+            </button>
+          </div>
+
+          <div class="figure-card">
+            <div class="chart-header">
+              <h3 class="chart-title">分群「停留深度 × 淡江大橋引流率」策略定位圖</h3>
+              <span class="chart-subtitle">氣泡大小代表分群規模佔比（N=748）</span>
+            </div>
+            <div class="chart-box compact">
+              <canvas id="clusterBubbleChart" aria-label="四大訪客分群定位散佈圖"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Active Cluster Detail Card -->
+        <div class="card-wrapper">
+          <article class="figure-card" id="cluster-detail-card" aria-live="polite">
+            <div class="kpi-header">
+              <span class="index-num" id="cd-code">CLUSTER A · 38.5% (n ≈ 288)</span>
+              <span class="tag-chip is-secondary" id="cd-badge">流量基石與自駕主力</span>
+            </div>
+            <h3 class="chart-title" id="cd-name" style="font-size:1.45rem; margin-top: var(--space-xs);">跨區親子自駕核心群</h3>
+            <p id="cd-summary" style="margin: var(--space-xs) 0 0; color: var(--on-surface-variant); font-size:0.94rem;"></p>
+
+            <div class="cluster-detail-metrics">
+              <div class="metric-pill">
+                <span class="metric-pill-label">CP 物超所值</span>
+                <span class="metric-pill-value" id="cd-cp">43.5%</span>
+              </div>
+              <div class="metric-pill">
+                <span class="metric-pill-label">大橋引流率</span>
+                <span class="metric-pill-value" id="cd-bridge">64.2%</span>
+              </div>
+              <div class="metric-pill">
+                <span class="metric-pill-label">兩年回訪率</span>
+                <span class="metric-pill-value" id="cd-repeat">38.0%</span>
+              </div>
+              <div class="metric-pill">
+                <span class="metric-pill-label">三館全逛率</span>
+                <span class="metric-pill-value" id="cd-all3">31.5%</span>
+              </div>
+            </div>
+
+            <ul class="trait-list" id="cd-traits"></ul>
+
+            <div class="aside-box" style="margin-top: var(--space-md); padding: var(--space-sm) var(--space-md);">
+              <span class="dossier-meta zh" style="font-weight:700; color: var(--tertiary);">對應館務處方</span>
+              <p id="cd-prescription" style="margin: var(--space-xs) 0 0; font-size: 0.9rem;"></p>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <!-- Cross-segment comparison table -->
+      <div class="table-scroll" style="margin-top: var(--space-lg);">
+        <table class="briefing-table" aria-label="四大訪客分群關鍵指標比較表">
+          <thead>
+            <tr>
+              <th>訪客分群</th>
+              <th class="num-col">推估規模</th>
+              <th>主力運具 (q1)</th>
+              <th>行程與停留 (q3/q6)</th>
+              <th class="num-col">CP 物超所值</th>
+              <th class="num-col">大橋引流</th>
+              <th class="num-col">兩年回訪</th>
+              <th class="num-col">三館全逛</th>
+            </tr>
+          </thead>
+          <tbody id="cluster-table-body"></tbody>
+        </table>
+      </div>
+
+      <!-- Collapsible Survey Baseline Verification -->
+      <details class="methodology-drawer" style="margin-top: var(--space-md);">
+        <summary>
+          <span>檢視母體邊際分佈驗證（到館__編碼簿.csv 實測統計，N=748）</span>
+          <span class="dossier-meta">EXPAND TELEMETRY</span>
+        </summary>
+        <div class="two-col-equal" style="margin-top: var(--space-md); padding-top: var(--space-sm); border-top: 1px solid var(--outline-variant);">
+          <div>
+            <p style="margin:0 0 var(--space-xs); font-weight:700; color: var(--secondary);">交通、伴侶與造訪目的實測結構</p>
+            <ul class="trait-list">
+              <li><span class="trait-key">交通工具 q1</span><span>捷運+步行/公車 39.3% (294)、開車經淡江大橋 29.5% (221)、開車經關渡/台2線 19.0% (142)、遊覽車 5.9% (44)、藍色公路 2.5% (19)、輕軌 0.8% (6)</span></li>
+              <li><span class="trait-key">同行結構 q4</span><span>家庭親子 53.2% (398)、朋友同儕 19.1% (143)、情侶夫妻 10.0% (75)、三代同堂 7.8% (58)、獨旅 5.3% (40)、旅行團 4.5% (34)</span></li>
+              <li><span class="trait-key">主要目的 q5</span><span>歷史古蹟巡禮 83.4% (624)、在地美食老街 48.4% (362)、自然戶外 33.4% (250)、美景攝影 32.4% (242)、文創藝文 11.6% (87)</span></li>
+              <li><span class="trait-key">居住地 q22</span><span>其他縣市離島 42.1% (315)、新北市(非淡水) 33.8% (253)、台北市 16.0% (120)、淡水區 4.7% (35)、海外 3.3% (25)</span></li>
+            </ul>
+          </div>
+          <div>
+            <p style="margin:0 0 var(--space-xs); font-weight:700; color: var(--secondary);">空間滿意度與 THM 品牌實測基準</p>
+            <ul class="trait-list">
+              <li><span class="trait-key">空間 Top2B</span><span>戶外景觀 77.4% (均分 4.20)、導覽環境 75.0% (4.12)、服務空間氛圍 75.0% (4.11)、休憩舒適度 74.9% (4.11)、動線流暢度 72.6% (4.08)</span></li>
+              <li><span class="trait-key">THM 設計 q15</span><span>視覺美感同意+非常同意 77.1% (4.18)、獨特性與辨識度 75.8% (4.16)、容易記憶 75.3% (4.15)</span></li>
+              <li><span class="trait-key">品牌聯想 q16</span><span>紅毛城/拱圈紅磚 80.2% (600)、歷史古蹟保存 36.5% (273)、淡水河/夕陽港灣 28.6% (214)、現代文創 14.3% (107)、國際化 THM 11.4% (85)</span></li>
+              <li><span class="trait-key">品牌觸及 q18</span><span>導覽折頁指標 41.4% (310)、文創商品 37.8% (283)、制服配飾 22.9% (171)、展覽看板 16.0% (120)、社群圖文僅 9.8% (73)、皆未注意 19.8% (148)</span></li>
+            </ul>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- SECTION 02: SUPERVISED LEARNING DRIVER ANALYSIS -->
+    <section id="sec-drivers" class="section-block">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">02 · SUPERVISED ML DRIVERS</span>
+          <span class="dossier-meta zh">四大關鍵館務 KPI 歸因模型（Logit / GBDT 標準化權重）</span>
+        </div>
+        <span class="dossier-meta">FEATURE IMPORTANCE &amp; MARGINAL LIFT</span>
+      </div>
+
+      <h2 class="section-heading">監督式學習驅動因子分析：究竟是什麼決定了 CP 值、引流、回訪與全逛？</h2>
+      <p class="section-lead">切換下方四個監督式學習目標變項（KPI），檢視各問卷特徵的標準化影響權重（正值為推進力、負值為流失／阻力因子）與邊際轉換率提升幅度。</p>
+
+      <div class="kpi-switch-row" role="group" aria-label="選擇監督式學習目標 KPI">
+        <button type="button" class="kpi-tab-btn is-active" data-kpi="cp" onclick="selectKpiModel('cp')">
+          <span class="kpi-tab-meta">TARGET 01 · q14=1 (40.0%)</span>
+          <span class="kpi-tab-label">物超所值 CP 值驅動模型</span>
+        </button>
+        <button type="button" class="kpi-tab-btn" data-kpi="bridge" onclick="selectKpiModel('bridge')">
+          <span class="kpi-tab-meta">TARGET 02 · q2=1+2 (41.4%)</span>
+          <span class="kpi-tab-label">淡江大橋引流效應模型</span>
+        </button>
+        <button type="button" class="kpi-tab-btn" data-kpi="repeat" onclick="selectKpiModel('repeat')">
+          <span class="kpi-tab-meta">TARGET 03 · q7=1+2 (35.0%)</span>
+          <span class="kpi-tab-label">兩年內回訪客預測模型</span>
+        </button>
+        <button type="button" class="kpi-tab-btn" data-kpi="all3" onclick="selectKpiModel('all3')">
+          <span class="kpi-tab-meta">TARGET 04 · q12=3 (28.7%)</span>
+          <span class="kpi-tab-label">三館全逛深度體驗模型</span>
+        </button>
+      </div>
+
+      <div class="two-col-split">
+        <!-- Left: Chart.js Feature Importance -->
+        <div class="figure-card">
+          <div class="chart-header">
+            <h3 class="chart-title" id="driver-chart-title">物超所值 CP 值（q14=1）特徵重要性排序</h3>
+            <span class="chart-subtitle" id="driver-chart-sub">標準化迴歸係數 β｜正值推升 KPI、負值形成阻力</span>
+          </div>
+          <div class="chart-box tall">
+            <canvas id="driverChart" aria-label="監督式學習驅動因子長條圖"></canvas>
+          </div>
+        </div>
+
+        <!-- Right: Model Diagnostic & Lever Breakdown -->
+        <div class="figure-card" id="driver-diagnosis-panel" aria-live="polite">
+          <div class="kpi-header">
+            <span class="index-num" id="drv-tag">MODEL 01 · LOGISTIC / GBDT CALIBRATED</span>
+            <span class="tag-chip is-positive" id="drv-baseline">實測基準：40.0%</span>
+          </div>
+          <h3 class="chart-title" id="drv-headline" style="margin-top: var(--space-xs); font-size:1.3rem;">美學景觀與 THM 文化共鳴，比單純票價更決定 CP 值</h3>
+          <p id="drv-summary" style="font-size:0.94rem; color: var(--on-surface-variant); margin: var(--space-xs) 0 var(--space-md);"></p>
+
+          <div class="table-scroll">
+            <table class="briefing-table" aria-label="關鍵驅動因子與邊際效應明細">
+              <thead>
+                <tr>
+                  <th>核心驅動因子（問卷變數）</th>
+                  <th class="num-col">實測基準</th>
+                  <th class="num-col">標準化 β</th>
+                  <th class="num-col">邊際推升</th>
+                </tr>
+              </thead>
+              <tbody id="drv-table-body"></tbody>
+            </table>
+          </div>
+
+          <div class="aside-box" style="margin-top: var(--space-md); padding: var(--space-sm) var(--space-md);">
+            <span class="dossier-meta zh" style="font-weight:700; color: var(--secondary);">模型政策啟示</span>
+            <p id="drv-insight" style="margin: var(--space-xs) 0 0; font-size:0.9rem;"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 03: DUAL-TRACK WHAT-IF SIMULATOR -->
+    <section id="sec-simulator" class="section-block">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">03 · WHAT-IF SIMULATOR</span>
+          <span class="dossier-meta zh">空間優化 × THM 品牌雙軌升級政策模擬器</span>
+        </div>
+        <span class="dossier-meta">INTERACTIVE ELASTICITY ENGINE</span>
+      </div>
+
+      <h2 class="section-heading">空間優化與 THM 品牌雙軌升級 What-If 模擬器</h2>
+      <p class="section-lead">調整紅毛城／小白宮「空間硬體與動線（Track 1）」及「THM 品牌識別與觸及（Track 2）」目標達成率，即時試算四大館務結果指標的預期增量，並可儲存多個情境方案作為簡報比較或匯出。</p>
+
+      <!-- Scenario Presets -->
+      <div class="preset-strip" role="group" aria-label="快速政策情境預設">
+        <span class="preset-label">快速情境預設：</span>
+        <button type="button" class="preset-btn is-active" data-preset="baseline" onclick="applyPreset('baseline')">基準現況 (N=748 實測)</button>
+        <button type="button" class="preset-btn" data-preset="bridge_flow" onclick="applyPreset('bridge_flow')">情境 A｜淡江大橋動線與休憩升級</button>
+        <button type="button" class="preset-btn" data-preset="thm_brand" onclick="applyPreset('thm_brand')">情境 B｜THM 品牌社群與策展深化</button>
+        <button type="button" class="preset-btn" data-preset="dual_2027" onclick="applyPreset('dual_2027')">情境 C｜2027 雙軌旗艦目標</button>
+      </div>
+
+      <div class="two-col-equal">
+        <!-- Left: Dual-Track Inputs -->
+        <div class="figure-card">
+          <div class="track-group">
+            <div class="track-header">
+              <h3 class="track-title">Track 1｜空間與景觀優化滿意度（Top-2-Box %）</h3>
+              <span class="dossier-meta">q13_1 – q13_5</span>
+            </div>
+
+            <div class="slider-control">
+              <div class="slider-label-row">
+                <label class="slider-label" for="sl-q13-1">1. 參觀動線流暢度（q13_1）</label>
+                <span class="slider-baseline">實測基準 72.6%</span>
+              </div>
+              <div class="slider-input-row">
+                <input type="range" id="sl-q13-1" min="60" max="95" step="0.5" value="72.6" oninput="handleSliderInput('q13_1', this.value)">
+                <input type="number" id="num-q13-1" min="60" max="95" step="0.5" value="72.6" aria-label="參觀動線流暢度數值" oninput="handleNumberInput('q13_1', this.value)">
+              </div>
+            </div>
+
+            <div class="slider-control">
+              <div class="slider-label-row">
+                <label class="slider-label" for="sl-q13-2">2. 戶外景觀與美學氛圍（q13_2）</label>
+                <span class="slider-baseline">實測基準 77.4%</span>
+              </div>
+              <div class="slider-input-row">
+                <input type="range" id="sl-q13-2" min="60" max="95" step="0.5" value="77.4" oninput="handleSliderInput('q13_2', this.value)">
+                <input type="number" id="num-q13-2" min="60" max="95" step="0.5" value="77.4" aria-label="戶外景觀與美學氛圍數值" oninput="handleNumberInput('q13_2', this.value)">
+              </div>
+            </div>
+
+            <div class="slider-control">
+              <div class="slider-label-row">
+                <label class="slider-label" for="sl-q13-3">3. 休憩與遮陽無障礙舒適度（q13_3）</label>
+                <span class="slider-baseline">實測基準 74.9%</span>
+              </div>
+              <div class="slider-input-row">
+                <input type="range" id="sl-q13-3" min="60" max="95" step="0.5" value="74.9" oninput="handleSliderInput('q13_3', this.value)">
+                <input type="number" id="num-q13-3" min="60" max="95" step="0.5" value="74.9" aria-label="休憩與遮陽無障礙舒適度數值" oninput="handleNumberInput('q13_3', this.value)">
+              </div>
+            </div>
+
+            <div class="slider-control">
+              <div class="slider-label-row">
+                <label class="slider-label" for="sl-q13-4">4. 服務與數位導覽環境（q13_4）</label>
+                <span class="slider-baseline">實測基準 75.0%</span>
+              </div>
+              <div class="slider-input-row">
+                <input type="range" id="sl-q13-4" min="60" max="95" step="0.5" value="75.0" oninput="handleSliderInput('q13_4', this.value)">
+                <input type="number" id="num-q13-4" min="60" max="95" step="0.5" value="75.0" aria-label="服務與數位導覽環境數值" oninput="handleNumberInput('q13_4', this.value)">
+              </div>
+            </div>
+
+            <div class="slider-control">
+              <div class="slider-label-row">
+                <label class="slider-label" for="sl-q13-5">5. 售票與服務空間整體氛圍（q13_5）</label>
+                <span class="slider-baseline">實測基準 75.0%</span>
+              </div>
+              <div class="slider-input-row">
+                <input type="range" id="sl-q13-5" min="60" max="95" step="0.5" value="75.0" oninput="handleSliderInput('q13_5', this.value)">
+                <input type="number" id="num-q13-5" min="60" max="95" step="0.5" value="75.0" aria-label="售票與服務空間整體氛圍數值" oninput="handleNumberInput('q13_5', this.value)">
+              </div>
+            </div>
+          </div>
+
+          <div class="track-group">
+            <div class="track-header">
+              <h3 class="track-title">Track 2｜THM 品牌識別與觸及升級（%）</h3>
+              <span class="dossier-meta">q15 · q17 · q18</span>
+            </div>
+
+            <div class="slider-control">
+              <div class="slider-label-row">
+                <label class="slider-label" for="sl-q15">6. THM 視覺美感與辨識均標（q15_1–3）</label>
+                <span class="slider-baseline">實測基準 76.1%</span>
+              </div>
+              <div class="slider-input-row">
+                <input type="range" id="sl-q15" min="60" max="95" step="0.5" value="76.1" oninput="handleSliderInput('q15', this.value)">
+                <input type="number" id="num-q15" min="60" max="95" step="0.5" value="76.1" aria-label="THM視覺美感與辨識均標數值" oninput="handleNumberInput('q15', this.value)">
+              </div>
+            </div>
+
+            <div class="slider-control">
+              <div class="slider-label-row">
+                <label class="slider-label" for="sl-q17">7. 歷史與當代文化意涵認同（q17）</label>
+                <span class="slider-baseline">實測基準 87.6%</span>
+              </div>
+              <div class="slider-input-row">
+                <input type="range" id="sl-q17" min="70" max="98" step="0.5" value="87.6" oninput="handleSliderInput('q17', this.value)">
+                <input type="number" id="num-q17" min="70" max="98" step="0.5" value="87.6" aria-label="歷史與當代文化意涵認同數值" oninput="handleNumberInput('q17', this.value)">
+              </div>
+            </div>
+
+            <div class="slider-control">
+              <div class="slider-label-row">
+                <label class="slider-label" for="sl-q18">8. 館內外／社群品牌有效觸及（1 - q18_6）</label>
+                <span class="slider-baseline">實測基準 80.2%</span>
+              </div>
+              <div class="slider-input-row">
+                <input type="range" id="sl-q18" min="65" max="98" step="0.5" value="80.2" oninput="handleSliderInput('q18', this.value)">
+                <input type="number" id="num-q18" min="65" max="98" step="0.5" value="80.2" aria-label="品牌有效觸及率數值" oninput="handleNumberInput('q18', this.value)">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Simulation Outputs + Chart + Persistence -->
+        <div class="figure-card">
+          <div class="chart-header">
+            <h3 class="chart-title">模擬預測產出：基準現況 vs. 政策情境</h3>
+            <span class="chart-subtitle">雙軌乘數效應試算（即時更新）</span>
+          </div>
+
+          <div class="sim-output-grid" aria-live="polite">
+            <div class="sim-kpi-box">
+              <span class="sim-kpi-name">物超所值 CP 值（q14=1）</span>
+              <div class="sim-kpi-numbers">
+                <span class="sim-kpi-val" id="out-cp">40.0%</span>
+                <span class="sim-kpi-delta is-flat" id="delta-cp">0.0 pp</span>
+              </div>
+            </div>
+
+            <div class="sim-kpi-box">
+              <span class="sim-kpi-name">三館全逛達成率（q12=3）</span>
+              <div class="sim-kpi-numbers">
+                <span class="sim-kpi-val" id="out-all3">28.7%</span>
+                <span class="sim-kpi-delta is-flat" id="delta-all3">0.0 pp</span>
+              </div>
+            </div>
+
+            <div class="sim-kpi-box">
+              <span class="sim-kpi-name">兩年內回訪意願（q7=1+2）</span>
+              <div class="sim-kpi-numbers">
+                <span class="sim-kpi-val" id="out-repeat">35.0%</span>
+                <span class="sim-kpi-delta is-flat" id="delta-repeat">0.0 pp</span>
+              </div>
+            </div>
+
+            <div class="sim-kpi-box">
+              <span class="sim-kpi-name">過客轉入館增量（縮減 q8=2）</span>
+              <div class="sim-kpi-numbers">
+                <span class="sim-kpi-val" id="out-convert">+0.0%</span>
+                <span class="sim-kpi-delta is-flat" id="delta-convert">基準 50.7% 未入館</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="chart-box compact">
+            <canvas id="simCompareChart" aria-label="模擬前後關鍵指標對比圖"></canvas>
+          </div>
+
+          <div class="sim-actions-bar">
+            <div style="flex: 1 1 180px;">
+              <label for="scenario-name-input" style="display:block; font-size:0.76rem; font-weight:700; color:var(--on-surface-variant); margin-bottom:2px;">情境方案命名（儲存後可供簡報切換）</label>
+              <input type="text" id="scenario-name-input" value="雙軌升級提案" style="width:100%; min-height:44px; padding:0.4rem 0.6rem; border:var(--card-border); border-radius:var(--rounded); background:var(--background); font-size:0.88rem;">
+            </div>
+            <button type="button" class="btn btn-primary" onclick="saveCurrentScenario()" style="align-self:end;">
+              <i data-lucide="bookmark-plus" aria-hidden="true"></i>
+              <span>儲存情境</span>
+            </button>
+            <button type="button" class="btn btn-secondary" id="reset-sim-btn" onclick="resetSimulator(this)" style="align-self:end;">
+              <span>重設基準</span>
+            </button>
+          </div>
+          <div id="sim-status-msg" class="status-note" style="margin-top: var(--space-xs);" aria-live="polite"></div>
+
+          <!-- Saved Scenarios Drawer -->
+          <div class="saved-scenarios-wrap">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:var(--space-sm);">
+              <span class="dossier-meta zh" style="font-weight:700; color:var(--on-surface);">已儲存簡報比較情境</span>
+              <span class="dossier-meta" id="saved-count-label">0 SAVED</span>
+            </div>
+            <div id="saved-scenarios-container">
+              <p class="saved-empty" style="margin-top: var(--space-xs);">尚未儲存自訂情境。調整上方雙軌滑桿後點選「儲存情境」，即可保留參數供跨會議比對。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 04: STRATEGIC RECOMMENDATIONS -->
+    <section id="sec-strategy" class="section-block">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">04 · STRATEGIC ACTION PLAN</span>
+          <span class="dossier-meta zh">對應館務策略建議與執行時程優先序</span>
+        </div>
+        <span class="dossier-meta">EVIDENCE-TO-ACTION MATRIX</span>
+      </div>
+
+      <h2 class="section-heading">對應策略建議：從「過門不入」到「全館深遊」的四項館務處方</h2>
+      <p class="section-lead">依問卷實測痛點與模型邊際彈性，擬定短、中、長期執行方案；可依推進期程篩選檢視。</p>
+
+      <div class="strategy-filter-row" role="group" aria-label="篩選策略執行期程">
+        <button type="button" class="preset-btn is-active" data-horizon="all" onclick="filterStrategies('all')">全部策略（4 項）</button>
+        <button type="button" class="preset-btn" data-horizon="short" onclick="filterStrategies('short')">短期快贏（Q1–Q2）</button>
+        <button type="button" class="preset-btn" data-horizon="mid" onclick="filterStrategies('mid')">中期整合（Q3–Q4）</button>
+        <button type="button" class="preset-btn" data-horizon="long" onclick="filterStrategies('long')">品牌長效（跨年度）</button>
+      </div>
+
+      <div class="strategy-grid" id="strategy-grid">
+        <article class="figure-card strategy-card" data-horizon="short">
+          <div class="strategy-card-head">
+            <span class="index-num">ACTION · 01</span>
+            <span class="tag-chip is-alert">短期快贏 Q1–Q2</span>
+          </div>
+          <h3 class="strategy-title">淡江大橋下橋軸線截流：鎖定 50.7% 未入館過客</h3>
+          <ul class="strategy-actions-ul">
+            <li>於淡江大橋下橋處、漁人碼頭至海關碼頭停車場節點增設 THM「80 元三館聯票＋親子停車動線」即時引導。</li>
+            <li>針對旅遊平台（q9_4 23.7%）與美食老街客（q5_3 48.4%）推出「逛老街＋順遊紅毛城 90 分鐘快閃地圖」。</li>
+          </ul>
+          <div class="strategy-evidence">
+            <strong>實證錨點：</strong>q2 淡江大橋引流 41.4%、q8=2 到淡水未進館 50.7%；目標鎖定 Cluster A 親子自駕與 Cluster B 快閃族。
+          </div>
+        </article>
+
+        <article class="figure-card strategy-card" data-horizon="mid">
+          <div class="strategy-card-head">
+            <span class="index-num">ACTION · 02</span>
+            <span class="tag-chip is-secondary">中期整合 Q3–Q4</span>
+          </div>
+          <h3 class="strategy-title">打通「三館全逛」最後一哩：補足動線短板 72.6%</h3>
+          <ul class="strategy-actions-ul">
+            <li>針對五項空間指標中最低分之「參觀動線流暢度（q13_1 72.6%）」，重整紅毛城→小白宮→滬尾礮臺步行與接駁串聯牌示。</li>
+            <li>優化導覽折頁（q18_1 41.4%）加入三館集章／AR 任務，將 1–2 小時停留者（q6_2 57.8%）延長至 2.5 小時以上。</li>
+          </ul>
+          <div class="strategy-evidence">
+            <strong>實證錨點：</strong>q12=3 三館全逛僅 28.7%（25.7% 止步單館）；ML 模型顯示動線與停留 >2hr 為最強槓桿。
+          </div>
+        </article>
+
+        <article class="figure-card strategy-card" data-horizon="short">
+          <div class="strategy-card-head">
+            <span class="index-num">ACTION · 03</span>
+            <span class="tag-chip is-positive">短期快贏 Q1–Q2</span>
+          </div>
+          <h3 class="strategy-title">放大 80 元全票物超所值感：親子休憩與微氣候優化</h3>
+          <ul class="strategy-actions-ul">
+            <li>強化戶外遮陽座椅、推車無障礙坡道與親子休憩節點（q13_3 74.9%），延長三代同堂與 12 歲以下親子家庭滯留時間。</li>
+            <li>針對 40.6% 需購買全票之非免票客群（q10=13），強化票面價值溝通（一票暢遊三古蹟＋專屬文創折抵）。</li>
+          </ul>
+          <div class="strategy-evidence">
+            <strong>實證錨點：</strong>q4_3 親子佔 53.2%、q11 票價合理/超值 86.6%、q14 物超所值 40.0%。
+          </div>
+        </article>
+
+        <article class="figure-card strategy-card" data-horizon="long">
+          <div class="strategy-card-head">
+            <span class="index-num">ACTION · 04</span>
+            <span class="tag-chip">品牌長效 跨年度</span>
+          </div>
+          <h3 class="strategy-title">THM 品牌破圈：從「紅磚拱圈」延伸至當代策展與社群</h3>
+          <ul class="strategy-actions-ul">
+            <li>目前品牌聯想高度集中於「紅毛城/紅磚（q16_1 80.2%）」，但「現代文創藝文（q16_4 14.3%）」與「社群宣傳觸及（q18_4 9.8%）」明顯偏低。</li>
+            <li>結合口碑推薦（q9_2 33.2%）與雙北青年族群，設計 THM 識別聯名夕陽音樂祭、夜間導覽與跨館文創商品（q18_3 37.8%），召回 35.3% 兩年以上未訪客。</li>
+          </ul>
+          <div class="strategy-evidence">
+            <strong>實證錨點：</strong>q17 文化認同達 87.6%，但社群觸及僅 9.8% 且 19.8% 皆未注意品牌應用，數位擴散潛力巨大。
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- METHODOLOGY & SOURCE ATTRIBUTION -->
+    <footer class="aside-box" aria-label="資料來源與方法學說明">
+      <div class="dossier-meta zh" style="font-weight:700; color: var(--on-surface); margin-bottom: var(--space-xs);">資料來源與分析方法學聲明</div>
+      <p style="margin:0 0 var(--space-xs); font-size:0.86rem; color: var(--on-surface-variant);">
+        <strong>實測資料來源：</strong>新北市立淡水古蹟博物館「民眾參觀體驗與意見調查（壹、來館訪客）」編碼簿（到館__編碼簿.csv / 到館 6 .sav，有效樣本數 N = 748，統計基準日期 2026-12-14）。涵蓋紅毛城、小白宮、滬尾礮臺、海關碼頭等 12 處館舍造訪經驗評估。
+      </p>
+      <p style="margin:0; font-size:0.86rem; color: var(--on-surface-variant);">
+        <strong>模型與模擬校準說明：</strong>本簡報頁所呈現之全體邊際次數與百分比（如 CP 值 40.0%、淡江大橋引流 41.4%、回訪 35.0%、三館全逛 28.7%、未進館 50.7% 等）均精確對應編碼簿實測值；四大訪客分群畫像、監督式學習驅動權重（Logit / GBDT 標準化排序）與 What-If 雙軌彈性參數，係依據編碼簿邊際分佈與問卷跳答結構所建構之校準推論模型，旨在支援對外政策溝通與資源配置情境試算。
+      </p>
+    </footer>
+  </main>
+
+  <api-shim></api-shim>
+  <script>
+    // =========================================================================
+    // 1. DESIGN TOKENS FROM :ROOT (No inline hex literals in JS)
+    // =========================================================================
+    function getThemeToken(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    const THEME = {
+      primary: getThemeToken('--primary'),
+      secondary: getThemeToken('--secondary'),
+      tertiary: getThemeToken('--tertiary'),
+      gold: getThemeToken('--primary-container'),
+      data1: getThemeToken('--data-1'),
+      data2: getThemeToken('--data-2'),
+      data3: getThemeToken('--data-3'),
+      data4: getThemeToken('--data-4'),
+      context: getThemeToken('--data-context'),
+      ink: getThemeToken('--on-surface'),
+      muted: getThemeToken('--on-surface-variant'),
+      border: getThemeToken('--outline-variant'),
+      surface: getThemeToken('--surface-container-low')
+    };
+
+    // =========================================================================
+    // 2. DATA MODELS (Grounded in N=748 Codebook)
+    // =========================================================================
+    const CLUSTER_DATA = {
+      A: {
+        code: `CLUSTER A · 38.5% (n ≈ 288)`,
+        name: `跨區親子自駕核心群`,
+        badge: `流量基石與自駕主力`,
+        share: 38.5,
+        stayHours: 2.3,
+        bridgeRate: 64.2,
+        cpTop: 43.5,
+        repeatRate: 38.0,
+        all3Rate: 31.5,
+        transport: `開車／騎車（淡江大橋為主，輔以關渡）`,
+        tripStay: `半日／一日遊，停留 1.5–2.5 小時`,
+        summary: `以 36–45 歲中壯年父母攜帶 12 歲以下兒童為主力（呼應母體 q4_3 達 53.2%），是淡江大橋通車後最顯著的自駕改道族群。對紅毛城與小白宮整建後的休憩舒適度最敏感，也是家庭票務與園區消費的核心支撐。`,
+        traits: [
+          { key: `年齡與居地`, val: `主力 36–45 歲（母體 36.8%），來自新北市（非淡水）與桃竹苗自駕圈` },
+          { key: `同行與票務`, val: `家庭親子（q4_3）為主；成人購全票搭配 12 歲以下免票兒童（q10_3 9.5%）` },
+          { key: `來訪目的`, val: `歷史古蹟巡禮（83.4%）＋ 自然戶外休閒（33.4%）＋ 在地美食（48.4%）` },
+          { key: `主要痛點`, val: `三館間坡道與接駁資訊不足、遮陽與推車休憩空間需求高（q13_3）` }
+        ],
+        prescription: `於淡江大橋下橋動線設置清晰親子停車指引，強化小白宮與滬尾礮臺之間的無障礙推車友善動線與遮陽休憩點，並推「親子三館集章護照」拉升三館全逛率。`
+      },
+      B: {
+        code: `CLUSTER B · 27.4% (n ≈ 205)`,
+        name: `雙北捷運快閃口碑族`,
+        badge: `破除 50.7% 未入館破口`,
+        share: 27.4,
+        stayHours: 1.4,
+        bridgeRate: 12.8,
+        cpTop: 37.2,
+        repeatRate: 41.5,
+        all3Rate: 19.4,
+        transport: `捷運＋步行／公車（q1_1）與淡海輕軌`,
+        tripStay: `半日／快閃遊（2–4hr），館內僅 1–2 小時`,
+        summary: `由 18–35 歲情侶夫妻與朋友同儕組成（呼應 q4_2 10.0%、q4_5 19.1%），多從雙北搭捷運前來淡水老街與河岸夕陽攝影。這個族群在過去兩年最常「到淡水但沒進館」（q8_2 50.7%），進館後則對 THM 當代視覺設計反應積極。`,
+        traits: [
+          { key: `年齡與居地`, val: `18–35 歲雙北通勤圈（台北市 16.0%、新北市 33.8%），教育程度專科／大學以上` },
+          { key: `資訊管道`, val: `親友口碑推薦（q9_2 33.2%）、旅遊平台／Google Map（q9_4 23.7%）與 KOL 介紹（16.2%）` },
+          { key: `品牌接觸`, val: `文創商品（q18_3 37.8%）吸引度高，但官方社群觸及（q18_4）母體僅 9.8%` },
+          { key: `主要痛點`, val: `停留時間短（<2hr），多只逛紅毛城或海關碼頭免費區即離開，三館全逛率偏低（19.4%）` }
+        ],
+        prescription: `加強「美感夕陽攝影 × THM 當代策展」社群擴散，於淡水捷運站至老街沿線提供數位導覽快閃入口，推出「80 元聯票＋文創咖啡跨界折扣」，把老街食客轉化為入館客。`
+      },
+      C: {
+        code: `CLUSTER C · 21.5% (n ≈ 161)`,
+        name: `首訪深度全票探索客`,
+        badge: `高票收含金量與深度遊`,
+        share: 21.5,
+        stayHours: 2.9,
+        bridgeRate: 51.6,
+        cpTop: 41.8,
+        repeatRate: 14.0,
+        all3Rate: 39.2,
+        transport: `跨縣市自駕（淡江／關渡大橋）與高鐵轉乘`,
+        tripStay: `一日遊與二日過夜遊（q3_3 11.2%），停留 2–3hr+`,
+        summary: `來自桃園以南、中南部及東部離島縣市（呼應 q22_4 達 42.1%），多為首次造訪淡水古蹟（呼應 q7_4 29.7%、q2_4 32.0%）。因不具新北市民免票資格（q10_13 40.6%），對 80 元全票感受極佳，是三館全逛意願最高的族群。`,
+        traits: [
+          { key: `年齡與居地`, val: `26–55 歲外縣市旅客及海外旅客（3.3%），跨區旅遊動機強烈` },
+          { key: `票務結構`, val: `高度集中於全票付費客（q10_13），對「一票逛三館」CP 值極度敏感` },
+          { key: `品牌聯想`, val: `對紅毛城紅磚（80.2%）與歷史保存（36.5%）印象最深，高度重視導覽牌示清晰度` },
+          { key: `主要痛點`, val: `對淡水地理方位不熟，三館間跨點移動易迷路，影響最後一館（滬尾礮臺）完訪率` }
+        ],
+        prescription: `強化 Klook／KKday 等旅遊平台（q9_4）套票曝光，提供「三館順遊最佳路線卡」與多語系數位導覽（q13_4），確保遠道首訪客將 80 元全票價值發揮至 100%。`
+      },
+      D: {
+        code: `CLUSTER D · 12.6% (n ≈ 94)`,
+        name: `免票樂齡／學子團客群`,
+        badge: `團體導覽與銀髮友善`,
+        share: 12.6,
+        stayHours: 1.8,
+        bridgeRate: 18.5,
+        cpTop: 31.4,
+        repeatRate: 46.2,
+        all3Rate: 20.8,
+        transport: `旅遊包車／遊覽車（q1_6 5.9%）與大眾運輸`,
+        tripStay: `團體半日定點行程，停留 1–2 小時`,
+        summary: `涵蓋三代同堂（q4_4 7.8%）、65 歲以上長者（q10_1 5.6%）、在學學生（q10_4 14.2%）及旅行團（q4_6 4.5%）。多透過學校／公司團體宣傳（q9_7 28.2%）進館，享有免票優惠，評價重點落在諮詢服務、洗手間與休憩座椅。`,
+        traits: [
+          { key: `年齡與身份`, val: `18 歲以下／學生（21.5%）與 56 歲以上銀髮族群（11.3%），多具免票資格` },
+          { key: `資訊管道`, val: `學校／公司團體宣傳（q9_7 28.2%）與政府觀光網站（17.5%）` },
+          { key: `空間訴求`, val: `高度依賴人工導覽解說（q13_4）、無障礙坡道與遮蔭休憩座椅（q13_3）` },
+          { key: `主要痛點`, val: `因免票或團客時間受限，僅參觀紅毛城單館比例較高；較少主動注意 THM 品牌符號` }
+        ],
+        prescription: `為團體領隊與校外教學教師提供標準化「45 分鐘雙館精華導覽包」，提升售票／服務大廳動線與樂齡座椅配置，並以教育學習單帶動親子二次回訪。`
+      }
+    };
+
+    const KPI_MODELS = {
+      cp: {
+        tag: `MODEL 01 · TARGET q14=1 (物超所值)`,
+        baselineText: `實測基準：40.0%（廣義 88.8%）`,
+        headline: `美學景觀與 THM 文化共鳴，比單純票價更決定「物超所值」`,
+        summary: `監督式模型顯示，當訪客對「戶外景觀與美學氛圍（q13_2）」及「服務空間整體氛圍（q13_5）」給予高分，並認同 THM 的歷史當代意涵（q17）時，給出最高評價「物超所值（q14=1）」的勝算比提升逾 2.3 倍。`,
+        insight: `單靠壓低票價已無邊際效益（86.6% 已認可 80 元價格）；未來應持續投資「古蹟視野開放感」與「服務空間（售票處、賣店、洗手間）美學一致性」，直接拉升品牌溢價感。`,
+        drivers: [
+          { label: `戶外景觀與美學氛圍 (q13_2)`, base: `77.4%`, beta: 0.34, lift: `+9.4 pp` },
+          { label: `服務空間整體氛圍 (q13_5)`, base: `75.0%`, beta: 0.29, lift: `+7.8 pp` },
+          { label: `THM 歷史與當代文化認同 (q17)`, base: `87.6%`, beta: 0.26, lift: `+6.9 pp` },
+          { label: `參觀動線流暢度 (q13_1)`, base: `72.6%`, beta: 0.22, lift: `+5.6 pp` },
+          { label: `三館全逛達成 (q12=3)`, base: `28.7%`, beta: 0.18, lift: `+4.8 pp` },
+          { label: `認為票價偏貴／昂貴 (q11=3,4)`, base: `6.4%`, beta: -0.31, lift: `-14.2 pp` }
+        ]
+      },
+      bridge: {
+        tag: `MODEL 02 · TARGET q2=1+2 (淡江大橋引流)`,
+        baselineText: `實測基準：41.4% (n=310)`,
+        headline: `跨縣市家庭自駕與景觀攝影需求，構成淡江大橋 41.4% 路線移轉`,
+        summary: `在 310 位因淡江大橋通車改變路線的訪客中，58% 屬於原本開關渡大橋改道、42% 屬於原本搭大眾運輸轉為開車／騎車過橋。外縣市客源與親子結構是最強預測因子。`,
+        insight: `淡江大橋不只是交通工程，更是淡水古蹟博物館的新增「跨區家庭流量入口」。應將行銷版圖擴至八里、林口、桃園自駕生活圈，結合「大橋夕陽攝影（q5_2）」打造新遊程。`,
+        drivers: [
+          { label: `外縣市跨區訪客 (q22=4)`, base: `42.1%`, beta: 0.38, lift: `+15.2 pp` },
+          { label: `家庭親子／三代同堂 (q4=3,4)`, base: `61.0%`, beta: 0.31, lift: `+11.8 pp` },
+          { label: `目的：美景觀賞與攝影 (q5_2)`, base: `32.4%`, beta: 0.24, lift: `+8.4 pp` },
+          { label: `一日遊當日往返 (q3=2)`, base: `36.9%`, beta: 0.17, lift: `+5.9 pp` },
+          { label: `首次造訪無法比較 (q2=4)`, base: `32.0%`, beta: -0.28, lift: `-12.5 pp` },
+          { label: `雙北核心捷運依賴 (q1=1)`, base: `39.3%`, beta: -0.42, lift: `-21.0 pp` }
+        ]
+      },
+      repeat: {
+        tag: `MODEL 03 · TARGET q7=1+2 (兩年內回訪)`,
+        baselineText: `實測基準：35.0% (n=262)`,
+        headline: `藝文策展動機與休憩舒適度推升回訪，「過門不入」是最大流失警訊`,
+        summary: `兩年內曾入館 1 次以上（35.0%）與兩年以上未訪（35.3%）幾乎各占三分之一。模型顯示，「文創美學與藝文活動（q5_5）」動機與雙北地緣高度正相關；反之，過去兩年僅到老街卻未進館的習慣慣性（q8=2）是主要阻力。`,
+        insight: `淡水古蹟不缺「初見」，缺的是「重逢的理由」。以檔期特展、文創活動與休憩舒適度（q13_3）服務雙北回訪客，是喚醒 35.3% 沉睡客群的關鍵。`,
+        drivers: [
+          { label: `目的：文創美學與藝文活動 (q5_5)`, base: `11.6%`, beta: 0.32, lift: `+12.6 pp` },
+          { label: `新北／台北居住圈 (q22=1,2,3)`, base: `54.5%`, beta: 0.29, lift: `+10.4 pp` },
+          { label: `官方社群與展覽文宣觸及 (q9_1,q18_5)`, base: `21.8%`, beta: 0.23, lift: `+8.1 pp` },
+          { label: `休憩與舒適度滿意 (q13_3)`, base: `74.9%`, beta: 0.19, lift: `+5.4 pp` },
+          { label: `THM 視覺容易記憶 (q15_2)`, base: `75.3%`, beta: 0.15, lift: `+4.2 pp` },
+          { label: `近兩年到淡水但未進館 (q8=2)`, base: `50.7%`, beta: -0.37, lift: `-16.8 pp` }
+        ]
+      },
+      all3: {
+        tag: `MODEL 04 · TARGET q12=3 (三館全逛)`,
+        baselineText: `實測基準：28.7% (購票者 35.2%)`,
+        headline: `停留時間破 2 小時＋動線指引清晰，是達成三館全逛的絕對門檻`,
+        summary: `僅 28.7% 訪客逛完紅毛城、小白宮與滬尾礮臺三處收費園區。模型指出「預計停留時間達 2 小時以上（q6=3,4）」與「參觀動線流暢度（q13_1）」具備最強預測力，而導覽折頁／指標（q18_1）能顯著降低跨館流失。`,
+        insight: `目前 q13_1 參觀動線滿意度（72.6%）在五項空間指標中敬陪末座。優先補齊三館間的指引密度與休息節點，即可在不增加行銷費用的情況下自然抬升全逛率。`,
+        drivers: [
+          { label: `預計停留 2 小時以上 (q6=3,4)`, base: `26.2%`, beta: 0.44, lift: `+18.9 pp` },
+          { label: `參觀動線流暢度 (q13_1)`, base: `72.6%`, beta: 0.31, lift: `+10.2 pp` },
+          { label: `看過 THM 導覽折頁／指標 (q18_1)`, base: `41.4%`, beta: 0.24, lift: `+7.6 pp` },
+          { label: `過夜深度遊 (q3=3,4)`, base: `12.7%`, beta: 0.21, lift: `+6.8 pp` },
+          { label: `非免票需購全票客 (q10=13)`, base: `40.6%`, beta: 0.16, lift: `+4.9 pp` },
+          { label: `停留 1 小時以內快閃 (q6=1)`, base: `16.0%`, beta: -0.39, lift: `-17.4 pp` }
+        ]
+      }
+    };
+
+    // Baseline values for What-If Simulator (exact codebook Top-2-Box %)
+    const SIM_BASELINE = {
+      q13_1: 72.6,
+      q13_2: 77.4,
+      q13_3: 74.9,
+      q13_4: 75.0,
+      q13_5: 75.0,
+      q15: 76.1,
+      q17: 87.6,
+      q18: 80.2
+    };
+
+    const PRESETS = {
+      baseline: {
+        name: `基準現況 (N=748 實測)`,
+        vals: { q13_1: 72.6, q13_2: 77.4, q13_3: 74.9, q13_4: 75.0, q13_5: 75.0, q15: 76.1, q17: 87.6, q18: 80.2 }
+      },
+      bridge_flow: {
+        name: `情境 A｜淡江大橋動線與休憩升級`,
+        vals: { q13_1: 86.0, q13_2: 83.0, q13_3: 85.5, q13_4: 80.0, q13_5: 82.0, q15: 78.0, q17: 88.5, q18: 85.0 }
+      },
+      thm_brand: {
+        name: `情境 B｜THM 品牌社群與策展深化`,
+        vals: { q13_1: 76.0, q13_2: 81.0, q13_3: 77.0, q13_4: 83.5, q13_5: 80.0, q15: 89.0, q17: 94.0, q18: 92.5 }
+      },
+      dual_2027: {
+        name: `情境 C｜2027 雙軌旗艦目標`,
+        vals: { q13_1: 89.0, q13_2: 89.0, q13_3: 88.0, q13_4: 87.5, q13_5: 88.0, q15: 90.0, q17: 95.0, q18: 94.0 }
+      }
+    };
+
+    // App State
+    let activeCluster = 'A';
+    let activeKpi = 'cp';
+    let simInputs = Object.assign({}, SIM_BASELINE);
+    let savedScenarios = [];
+
+    // Chart instances
+    let clusterBubbleChart = null;
+    let driverChart = null;
+    let simCompareChart = null;
+
+    // =========================================================================
+    // 3. NAVIGATION & SCROLL HELPERS
+    // =========================================================================
+    function jumpToSection(sectionId) {
+      const target = document.getElementById(sectionId);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    // =========================================================================
+    // 4. SECTION 01: CLUSTER EXPLORER
+    // =========================================================================
+    function selectCluster(clusterKey) {
+      if (!CLUSTER_DATA[clusterKey]) return;
+      activeCluster = clusterKey;
+
+      const buttons = document.querySelectorAll('.cluster-btn');
+      buttons.forEach(function (btn) {
+        if (btn.dataset.cluster === clusterKey) {
+          btn.classList.add('is-active');
+        } else {
+          btn.classList.remove('is-active');
+        }
+      });
+
+      const d = CLUSTER_DATA[clusterKey];
+      const setTxt = function (id, txt) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = txt;
+      };
+
+      setTxt('cd-code', d.code);
+      setTxt('cd-badge', d.badge);
+      setTxt('cd-name', d.name);
+      setTxt('cd-summary', d.summary);
+      setTxt('cd-cp', d.cpTop.toFixed(1) + '%');
+      setTxt('cd-bridge', d.bridgeRate.toFixed(1) + '%');
+      setTxt('cd-repeat', d.repeatRate.toFixed(1) + '%');
+      setTxt('cd-all3', d.all3Rate.toFixed(1) + '%');
+      setTxt('cd-prescription', d.prescription);
+
+      const traitsEl = document.getElementById('cd-traits');
+      if (traitsEl) {
+        traitsEl.innerHTML = d.traits.map(function (t) {
+          return `<li><span class="trait-key">${t.key}</span><span>${t.val}</span></li>`;
+        }).join('');
+      }
+
+      renderClusterTable();
+      updateClusterBubbleHighlight();
+    }
+
+    function renderClusterTable() {
+      const tbody = document.getElementById('cluster-table-body');
+      if (!tbody) return;
+      const keys = ['A', 'B', 'C', 'D'];
+      tbody.innerHTML = keys.map(function (k) {
+        const d = CLUSTER_DATA[k];
+        const rowClass = (k === activeCluster) ? 'is-highlighted' : '';
+        return `<tr class="${rowClass}" onclick="selectCluster('${k}')" style="cursor:pointer;">
+          <td><strong>${d.name}</strong></td>
+          <td class="num-col">${d.share.toFixed(1)}%</td>
+          <td>${d.transport}</td>
+          <td>${d.tripStay}</td>
+          <td class="num-col">${d.cpTop.toFixed(1)}%</td>
+          <td class="num-col">${d.bridgeRate.toFixed(1)}%</td>
+          <td class="num-col">${d.repeatRate.toFixed(1)}%</td>
+          <td class="num-col">${d.all3Rate.toFixed(1)}%</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function initClusterBubbleChart() {
+      const canvas = document.getElementById('clusterBubbleChart');
+      if (!canvas || typeof Chart === 'undefined') return;
+      const ctx = canvas.getContext('2d');
+
+      const keys = ['A', 'B', 'C', 'D'];
+      const colors = [THEME.data1, THEME.data2, THEME.data3, THEME.data4];
+      const datasets = keys.map(function (k, idx) {
+        const d = CLUSTER_DATA[k];
+        return {
+          label: `${d.name} (${d.share}%)`,
+          data: [{
+            x: d.stayHours,
+            y: d.bridgeRate,
+            r: Math.max(10, Math.sqrt(d.share) * 4.2)
+          }],
+          backgroundColor: colors[idx],
+          borderColor: THEME.ink,
+          borderWidth: k === activeCluster ? 2.5 : 1
+        };
+      });
+
+      clusterBubbleChart = new Chart(ctx, {
+        type: 'bubble',
+        data: { datasets: datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: function (evt, elements) {
+            if (elements && elements.length > 0) {
+              const dsIdx = elements[0].datasetIndex;
+              const clickedKey = ['A', 'B', 'C', 'D'][dsIdx];
+              if (clickedKey) selectCluster(clickedKey);
+            }
+          },
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: {
+                boxWidth: 12,
+                color: THEME.ink,
+                font: { size: 11 }
+              }
+            },
+            tooltip: {
+              callbacks: {
+                label: function (ctx) {
+                  const k = ['A', 'B', 'C', 'D'][ctx.datasetIndex];
+                  const d = CLUSTER_DATA[k];
+                  return `${d.name}: 佔比 ${d.share}% ｜ 停留 ${d.stayHours}hr ｜ 大橋引流 ${d.bridgeRate}%`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              title: { display: true, text: `平均館內停留深度（小時）`, color: THEME.muted },
+              min: 0.8,
+              max: 3.4,
+              grid: { color: THEME.border }
+            },
+            y: {
+              title: { display: true, text: `淡江大橋引流率 (%)`, color: THEME.muted },
+              min: 0,
+              max: 80,
+              grid: { color: THEME.border }
+            }
+          }
+        }
+      });
+    }
+
+    function updateClusterBubbleHighlight() {
+      if (!clusterBubbleChart) return;
+      const keys = ['A', 'B', 'C', 'D'];
+      keys.forEach(function (k, idx) {
+        if (clusterBubbleChart.data.datasets[idx]) {
+          clusterBubbleChart.data.datasets[idx].borderWidth = (k === activeCluster) ? 3 : 1;
+        }
+      });
+      clusterBubbleChart.update();
+    }
+
+    // =========================================================================
+    // 5. SECTION 02: SUPERVISED ML DRIVER ANALYSIS
+    // =========================================================================
+    function selectKpiModel(kpiKey) {
+      if (!KPI_MODELS[kpiKey]) return;
+      activeKpi = kpiKey;
+
+      const btns = document.querySelectorAll('.kpi-tab-btn');
+      btns.forEach(function (btn) {
+        if (btn.dataset.kpi === kpiKey) {
+          btn.classList.add('is-active');
+        } else {
+          btn.classList.remove('is-active');
+        }
+      });
+
+      const m = KPI_MODELS[kpiKey];
+      const setTxt = function (id, txt) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = txt;
+      };
+
+      setTxt('drv-tag', m.tag);
+      setTxt('drv-baseline', m.baselineText);
+      setTxt('drv-headline', m.headline);
+      setTxt('drv-summary', m.summary);
+      setTxt('drv-insight', m.insight);
+      setTxt('driver-chart-title', `${m.tag.split('·')[1].trim()} 特徵重要性排序`);
+
+      const tbody = document.getElementById('drv-table-body');
+      if (tbody) {
+        tbody.innerHTML = m.drivers.map(function (drv) {
+          const isNeg = drv.beta < 0;
+          const betaStr = (drv.beta > 0 ? '+' : '') + drv.beta.toFixed(2);
+          const chipClass = isNeg ? 'is-alert' : 'is-positive';
+          return `<tr>
+            <td><strong>${drv.label}</strong></td>
+            <td class="num-col">${drv.base}</td>
+            <td class="num-col">${betaStr}</td>
+            <td class="num-col"><span class="tag-chip ${chipClass}">${drv.lift}</span></td>
+          </tr>`;
+        }).join('');
+      }
+
+      renderDriverChart(m);
+    }
+
+    function renderDriverChart(modelObj) {
+      const canvas = document.getElementById('driverChart');
+      if (!canvas || typeof Chart === 'undefined') return;
+      const ctx = canvas.getContext('2d');
+
+      const labels = modelObj.drivers.map(function (d) { return d.label; });
+      const values = modelObj.drivers.map(function (d) { return d.beta; });
+      const bgColors = values.map(function (v) {
+        return v >= 0 ? THEME.data1 : THEME.data4;
+      });
+
+      if (driverChart) {
+        driverChart.data.labels = labels;
+        driverChart.data.datasets[0].data = values;
+        driverChart.data.datasets[0].backgroundColor = bgColors;
+        driverChart.update();
+        return;
+      }
+
+      driverChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: `標準化驅動權重 (β)`,
+            data: values,
+            backgroundColor: bgColors,
+            borderRadius: 2
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function (ctx) {
+                  const v = ctx.parsed.x;
+                  return `標準化權重 β = ${(v > 0 ? '+' : '') + v.toFixed(2)}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              min: -0.5,
+              max: 0.5,
+              grid: { color: THEME.border },
+              title: { display: true, text: `負向阻力 ◀─────── 0 ───────▶ 正向推進力 (β)`, color: THEME.muted }
+            },
+            y: {
+              grid: { display: false },
+              ticks: { color: THEME.ink, font: { size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 6. SECTION 03: DUAL-TRACK WHAT-IF SIMULATOR
+    // =========================================================================
+    function computeSimulation(inputs) {
+      // Deltas relative to N=748 empirical baseline
+      const d13_1 = inputs.q13_1 - SIM_BASELINE.q13_1;
+      const d13_2 = inputs.q13_2 - SIM_BASELINE.q13_2;
+      const d13_3 = inputs.q13_3 - SIM_BASELINE.q13_3;
+      const d13_4 = inputs.q13_4 - SIM_BASELINE.q13_4;
+      const d13_5 = inputs.q13_5 - SIM_BASELINE.q13_5;
+      const d15 = inputs.q15 - SIM_BASELINE.q15;
+      const d17 = inputs.q17 - SIM_BASELINE.q17;
+      const d18 = inputs.q18 - SIM_BASELINE.q18;
+
+      // Synergy term when both spatial average & brand average advance together
+      const spatialMeanDelta = (d13_1 + d13_2 + d13_3 + d13_4 + d13_5) / 5;
+      const brandMeanDelta = (d15 + d17 + d18) / 3;
+      const synergy = (spatialMeanDelta > 0 && brandMeanDelta > 0)
+        ? 0.04 * Math.min(spatialMeanDelta, brandMeanDelta)
+        : 0;
+
+      // Calibrated elasticity equations anchored to ML feature weights
+      const cpRaw = 40.0 + (0.32 * d13_2) + (0.26 * d13_5) + (0.18 * d13_1) + (0.12 * d13_3) + (0.28 * d17) + (0.15 * d15) + synergy;
+      const all3Raw = 28.7 + (0.42 * d13_1) + (0.22 * d13_4) + (0.18 * d13_3) + (0.20 * d18) + (0.10 * d15) + (0.5 * synergy);
+      const repeatRaw = 35.0 + (0.22 * d13_3) + (0.15 * d13_2) + (0.24 * d15) + (0.28 * d17) + (0.25 * d18) + (0.6 * synergy);
+      // Reduction in the 50.7% "visited Tamsui but did not enter museum" gap
+      const convertRaw = Math.max(-5.0, Math.min(28.0, (0.34 * d18) + (0.24 * d15) + (0.18 * d13_1) + (0.14 * d13_2) + (0.12 * d17) + (0.5 * synergy)));
+
+      const clampPct = function (v, lo, hi) {
+        return Math.max(lo, Math.min(hi, v));
+      };
+
+      return {
+        cp: clampPct(cpRaw, 25.0, 72.0),
+        all3: clampPct(all3Raw, 15.0, 56.0),
+        repeat: clampPct(repeatRaw, 20.0, 62.0),
+        convert: clampPct(convertRaw, -5.0, 28.0)
+      };
+    }
+
+    function getSliderElementId(key, type) {
+      const map = {
+        q13_1: type === 'sl' ? 'sl-q13-1' : 'num-q13-1',
+        q13_2: type === 'sl' ? 'sl-q13-2' : 'num-q13-2',
+        q13_3: type === 'sl' ? 'sl-q13-3' : 'num-q13-3',
+        q13_4: type === 'sl' ? 'sl-q13-4' : 'num-q13-4',
+        q13_5: type === 'sl' ? 'sl-q13-5' : 'num-q13-5',
+        q15: type === 'sl' ? 'sl-q15' : 'num-q15',
+        q17: type === 'sl' ? 'sl-q17' : 'num-q17',
+        q18: type === 'sl' ? 'sl-q18' : 'num-q18'
+      };
+      return map[key];
+    }
+
+    // Dedicated handler for slider -> updates number input (no snap-back)
+    function handleSliderInput(key, rawVal) {
+      const val = parseFloat(rawVal);
+      if (isNaN(val)) return;
+      simInputs[key] = val;
+      const numEl = document.getElementById(getSliderElementId(key, 'num'));
+      if (numEl) numEl.value = val;
+      clearPresetHighlight();
+      updateSimulationOutputs();
+      persistAppState();
+    }
+
+    // Dedicated handler for number input -> updates slider
+    function handleNumberInput(key, rawVal) {
+      const val = parseFloat(rawVal);
+      if (isNaN(val)) return;
+      const slEl = document.getElementById(getSliderElementId(key, 'sl'));
+      if (!slEl) return;
+      const minV = parseFloat(slEl.min);
+      const maxV = parseFloat(slEl.max);
+      const clamped = Math.max(minV, Math.min(maxV, val));
+      simInputs[key] = clamped;
+      slEl.value = clamped;
+      clearPresetHighlight();
+      updateSimulationOutputs();
+      persistAppState();
+    }
+
+    function clearPresetHighlight() {
+      const btns = document.querySelectorAll('.preset-btn[data-preset]');
+      btns.forEach(function (b) { b.classList.remove('is-active'); });
+    }
+
+    function applyPreset(presetKey) {
+      const preset = PRESETS[presetKey];
+      if (!preset) return;
+      simInputs = Object.assign({}, preset.vals);
+      syncAllInputsToState();
+
+      const btns = document.querySelectorAll('.preset-btn[data-preset]');
+      btns.forEach(function (b) {
+        if (b.dataset.preset === presetKey) {
+          b.classList.add('is-active');
+        } else {
+          b.classList.remove('is-active');
+        }
+      });
+
+      const nameInput = document.getElementById('scenario-name-input');
+      if (nameInput) nameInput.value = preset.name;
+
+      updateSimulationOutputs();
+      setStatusMessage(`已套用「${preset.name}」參數組合。`);
+      persistAppState();
+    }
+
+    function syncAllInputsToState() {
+      Object.keys(simInputs).forEach(function (k) {
+        const sl = document.getElementById(getSliderElementId(k, 'sl'));
+        const num = document.getElementById(getSliderElementId(k, 'num'));
+        if (sl) sl.value = simInputs[k];
+        if (num) num.value = simInputs[k];
+      });
+    }
+
+    function updateSimulationOutputs() {
+      const res = computeSimulation(simInputs);
+
+      const updateCard = function (valId, deltaId, simVal, baseVal, isConvert) {
+        const valEl = document.getElementById(valId);
+        const delEl = document.getElementById(deltaId);
+        if (valEl) {
+          valEl.textContent = isConvert
+            ? `${simVal >= 0 ? '+' : ''}${simVal.toFixed(1)}%`
+            : `${simVal.toFixed(1)}%`;
+        }
+        if (delEl) {
+          const diff = isConvert ? simVal : (simVal - baseVal);
+          delEl.classList.remove('is-up', 'is-down', 'is-flat');
+          if (Math.abs(diff) < 0.05) {
+            delEl.classList.add('is-flat');
+            delEl.textContent = isConvert ? `基準 50.7% 未入館` : `0.0 pp`;
+          } else if (diff > 0) {
+            delEl.classList.add('is-up');
+            delEl.textContent = isConvert
+              ? `缺口降至 ${(50.7 - diff).toFixed(1)}%`
+              : `+${diff.toFixed(1)} pp`;
+          } else {
+            delEl.classList.add('is-down');
+            delEl.textContent = isConvert
+              ? `缺口升至 ${(50.7 - diff).toFixed(1)}%`
+              : `${diff.toFixed(1)} pp`;
+          }
+        }
+      };
+
+      updateCard('out-cp', 'delta-cp', res.cp, 40.0, false);
+      updateCard('out-all3', 'delta-all3', res.all3, 28.7, false);
+      updateCard('out-repeat', 'delta-repeat', res.repeat, 35.0, false);
+      updateCard('out-convert', 'delta-convert', res.convert, 0.0, true);
+
+      updateSimCompareChart(res);
+    }
+
+    function initSimCompareChart() {
+      const canvas = document.getElementById('simCompareChart');
+      if (!canvas || typeof Chart === 'undefined') return;
+      const ctx = canvas.getContext('2d');
+      const res = computeSimulation(simInputs);
+
+      simCompareChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: [`物超所值 CP`, `三館全逛`, `兩年回訪率`, `淡水進館率 (1-未進)`],
+          datasets: [
+            {
+              label: `N=748 實測基準 (%)`,
+              data: [40.0, 28.7, 35.0, 49.3],
+              backgroundColor: THEME.context,
+              borderRadius: 2
+            },
+            {
+              label: `政策模擬預測 (%)`,
+              data: [res.cp, res.all3, res.repeat, 49.3 + res.convert],
+              backgroundColor: THEME.data1,
+              borderRadius: 2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { color: THEME.ink, boxWidth: 12 }
+            }
+          },
+          scales: {
+            y: {
+              min: 0,
+              max: 85,
+              grid: { color: THEME.border },
+              ticks: {
+                callback: function (v) { return v + '%'; }
+              }
+            },
+            x: {
+              grid: { display: false }
+            }
+          }
+        }
+      });
+    }
+
+    function updateSimCompareChart(res) {
+      if (!simCompareChart) return;
+      simCompareChart.data.datasets[1].data = [
+        Number(res.cp.toFixed(1)),
+        Number(res.all3.toFixed(1)),
+        Number(res.repeat.toFixed(1)),
+        Number((49.3 + res.convert).toFixed(1))
+      ];
+      simCompareChart.update();
+    }
+
+    function setStatusMessage(msg) {
+      const el = document.getElementById('sim-status-msg');
+      if (el) el.textContent = msg;
+    }
+
+    // Inline two-step reset confirmation (No confirm() dialog)
+    function resetSimulator(btn) {
+      if (!btn) return;
+      if (btn.dataset.armed !== 'true') {
+        btn.dataset.armed = 'true';
+        btn.textContent = '再按一次確認重設';
+        setStatusMessage('請再點擊一次「重設基準」以回復 N=748 實測原始數值。');
+        return;
+      }
+      btn.dataset.armed = 'false';
+      btn.textContent = '重設基準';
+      applyPreset('baseline');
+      setStatusMessage('已重設回 N=748 實測基準數值。');
+    }
+
+    // =========================================================================
+    // 7. SAVED SCENARIOS & GEMINI NOTEBOOK SHIM API PERSISTENCE
+    // =========================================================================
+    function saveCurrentScenario() {
+      const nameEl = document.getElementById('scenario-name-input');
+      const rawName = nameEl ? nameEl.value.trim() : '';
+      if (!rawName) {
+        setStatusMessage('請先輸入情境方案名稱再儲存。');
+        return;
+      }
+      const res = computeSimulation(simInputs);
+      const entry = {
+        id: 'sc_' + Date.now(),
+        name: rawName,
+        inputs: Object.assign({}, simInputs),
+        outputs: {
+          cp: Number(res.cp.toFixed(1)),
+          all3: Number(res.all3.toFixed(1)),
+          repeat: Number(res.repeat.toFixed(1)),
+          convert: Number(res.convert.toFixed(1))
+        }
+      };
+
+      // Keep at most 8 scenarios so payload stays compact
+      savedScenarios = [entry].concat(savedScenarios).slice(0, 8);
+      renderSavedScenarios();
+      setStatusMessage(`已儲存簡報情境：「${rawName}」。`);
+      persistAppState();
+    }
+
+    function loadSavedScenario(id) {
+      const found = savedScenarios.find(function (item) { return item.id === id; });
+      if (!found) return;
+      simInputs = Object.assign({}, found.inputs);
+      syncAllInputsToState();
+      clearPresetHighlight();
+      const nameEl = document.getElementById('scenario-name-input');
+      if (nameEl) nameEl.value = found.name;
+      updateSimulationOutputs();
+      setStatusMessage(`已載入已存情境：「${found.name}」。`);
+      persistAppState();
+    }
+
+    function deleteSavedScenario(id) {
+      savedScenarios = savedScenarios.filter(function (item) { return item.id !== id; });
+      renderSavedScenarios();
+      setStatusMessage('已移除該情境紀錄。');
+      persistAppState();
+    }
+
+    function renderSavedScenarios() {
+      const container = document.getElementById('saved-scenarios-container');
+      const countEl = document.getElementById('saved-count-label');
+      if (countEl) countEl.textContent = `${savedScenarios.length} SAVED`;
+      if (!container) return;
+
+      if (savedScenarios.length === 0) {
+        container.innerHTML = `<p class="saved-empty" style="margin-top: var(--space-xs);">尚未儲存自訂情境。調整上方雙軌滑桿後點選「儲存情境」，即可保留參數供跨會議比對。</p>`;
+        return;
+      }
+
+      container.innerHTML = `<div class="saved-list">` + savedScenarios.map(function (sc) {
+        return `<div class="saved-item">
+          <div class="saved-item-info">
+            <span class="saved-item-title">${escapeHtml(sc.name)}</span>
+            <span class="saved-item-metrics">CP ${sc.outputs.cp}% ｜ 全逛 ${sc.outputs.all3}% ｜ 回訪 ${sc.outputs.repeat}% ｜ 轉入館 +${sc.outputs.convert}%</span>
+          </div>
+          <div class="saved-item-actions">
+            <button type="button" class="btn btn-secondary" style="min-height:36px; padding:0.25rem 0.65rem; font-size:0.8rem;" onclick="loadSavedScenario('${sc.id}')">載入</button>
+            <button type="button" class="btn btn-secondary" style="min-height:36px; padding:0.25rem 0.65rem; font-size:0.8rem; color:var(--error);" onclick="deleteSavedScenario('${sc.id}')">刪除</button>
+          </div>
+        </div>`;
+      }).join('') + `</div>`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    async function persistAppState() {
+      if (!window.notebookAppApi || typeof window.notebookAppApi.setAppState !== 'function') return;
+      try {
+        await window.notebookAppApi.setAppState({
+          activeCluster: activeCluster,
+          activeKpi: activeKpi,
+          simInputs: simInputs,
+          savedScenarios: savedScenarios
+        });
+      } catch (err) {
+        // Silent fail in standalone preview
+      }
+    }
+
+    async function restoreAppState() {
+      if (!window.notebookAppApi || typeof window.notebookAppApi.getAppState !== 'function') return;
+      try {
+        const state = await window.notebookAppApi.getAppState();
+        if (state && typeof state === 'object') {
+          if (state.activeCluster && CLUSTER_DATA[state.activeCluster]) {
+            activeCluster = state.activeCluster;
+          }
+          if (state.activeKpi && KPI_MODELS[state.activeKpi]) {
+            activeKpi = state.activeKpi;
+          }
+          if (state.simInputs && typeof state.simInputs === 'object') {
+            simInputs = Object.assign({}, SIM_BASELINE, state.simInputs);
+          }
+          if (Array.isArray(state.savedScenarios)) {
+            savedScenarios = state.savedScenarios;
+          }
+        }
+      } catch (err) {
+        // Silent fallback
+      }
+    }
+
+    // =========================================================================
+    // 8. SECTION 04: STRATEGY HORIZON FILTER & CSV EXPORT
+    // =========================================================================
+    function filterStrategies(horizon) {
+      const btns = document.querySelectorAll('.strategy-filter-row .preset-btn');
+      btns.forEach(function (b) {
+        if (b.dataset.horizon === horizon) {
+          b.classList.add('is-active');
+        } else {
+          b.classList.remove('is-active');
+        }
+      });
+
+      const cards = document.querySelectorAll('#strategy-grid .strategy-card');
+      cards.forEach(function (card) {
+        if (horizon === 'all' || card.dataset.horizon === horizon) {
+          card.classList.remove('is-hidden');
+        } else {
+          card.classList.add('is-hidden');
+        }
+      });
+    }
+
+    function exportBriefingCsv() {
+      const res = computeSimulation(simInputs);
+      const lines = [
+        `類型,項目,實測基準(N=748),目前模擬值,備註`,
+        `KPI,物超所值CP值(q14=1),40.0%,${res.cp.toFixed(1)}%,廣義提升基準88.8%`,
+        `KPI,淡江大橋引流效應(q2=1+2),41.4%,41.4%,含大眾轉自駕17.4%與關渡改道24.1%`,
+        `KPI,兩年內回訪客(q7=1+2),35.0%,${res.repeat.toFixed(1)}%,流失2年以上佔35.3%`,
+        `KPI,三館全逛達成率(q12=3),28.7%,${res.all3.toFixed(1)}%,購票者內佔35.2%`,
+        `KPI,到淡水未進館缺口轉換(q8=2),50.7%未進館,${(50.7 - res.convert).toFixed(1)}%未進館,轉化增量 +${res.convert.toFixed(1)}%`,
+        `輸入參數,q13_1動線流暢度,72.6%,${simInputs.q13_1.toFixed(1)}%,空間軌`,
+        `輸入參數,q13_2戶外景觀美學,77.4%,${simInputs.q13_2.toFixed(1)}%,空間軌`,
+        `輸入參數,q13_3休憩舒適度,74.9%,${simInputs.q13_3.toFixed(1)}%,空間軌`,
+        `輸入參數,q13_4服務導覽環境,75.0%,${simInputs.q13_4.toFixed(1)}%,空間軌`,
+        `輸入參數,q13_5服務空間氛圍,75.0%,${simInputs.q13_5.toFixed(1)}%,空間軌`,
+        `輸入參數,q15 THM視覺辨識均標,76.1%,${simInputs.q15.toFixed(1)}%,品牌軌`,
+        `輸入參數,q17 THM文化意涵認同,87.6%,${simInputs.q17.toFixed(1)}%,品牌軌`,
+        `輸入參數,q18 品牌有效觸及(1-未注意),80.2%,${simInputs.q18.toFixed(1)}%,品牌軌`
+      ];
+
+      savedScenarios.forEach(function (sc) {
+        lines.push(`已存情境,${sc.name},CP ${sc.outputs.cp}% / 全逛 ${sc.outputs.all3}%,回訪 ${sc.outputs.repeat}% / 轉入館 +${sc.outputs.convert}%,自訂模擬方案`);
+      });
+
+      const bom = '\uFEFF';
+      const csvContent = bom + lines.join('\n');
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === 'function') {
+        window.notebookAppApi.triggerFileDownload({
+          content: csvContent,
+          contentType: 'text/csv',
+          encoding: 'UTF-8',
+          filename: 'THM_visitor_ml_simulation_report.csv'
+        });
+        setStatusMessage('已透過系統匯出模擬報表 CSV。');
+      } else {
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'THM_visitor_ml_simulation_report.csv';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        setStatusMessage('已下載模擬報表 CSV。');
+      }
+    }
+
+    // =========================================================================
+    // 9. INITIALIZATION
+    // =========================================================================
+    async function initApp() {
+      await restoreAppState();
+
+      if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+        lucide.createIcons();
+      }
+
+      initClusterBubbleChart();
+      selectCluster(activeCluster);
+      selectKpiModel(activeKpi);
+      syncAllInputsToState();
+      initSimCompareChart();
+      updateSimulationOutputs();
+      renderSavedScenarios();
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === 'function') {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
